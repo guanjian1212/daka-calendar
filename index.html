@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2F4F7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="打卡日历">
+<meta name="application-name" content="打卡日历">
+<title>打卡日历</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:#F2F4F7}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:#1F2430;min-height:100vh;
+    -webkit-user-select:none;user-select:none;
+    -webkit-touch-callout:none;-webkit-user-drag:none;
+    touch-action:manipulation;
+  }
+  input,textarea{-webkit-user-select:text;user-select:text}
+  .chip,.cell{touch-action:manipulation}
+  .wrap{max-width:480px;margin:0 auto;padding:12px 16px calc(26px + env(safe-area-inset-bottom))}
+
+  /* ===== 顶栏 ===== */
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 14px}
+  .brand{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:700;letter-spacing:.4px}
+  .brand i{width:22px;height:22px;border-radius:7px;display:block;background:linear-gradient(135deg,#5C7CFA,#22B8CF)}
+  .ghostbtn{
+    border:0;font-family:inherit;background:#fff;color:#4A5060;font-size:13px;
+    padding:8px 13px;border-radius:11px;box-shadow:0 1px 4px rgba(20,30,50,.07);
+  }
+  .ghostbtn:active{background:#F0F2F6}
+
+  /* ===== 标签区 ===== */
+  .tagzone{margin-bottom:14px}
+  .taglist{display:flex;flex-wrap:wrap;gap:9px}
+  .chip{
+    border:0;font-family:inherit;font-size:14px;line-height:1;padding:11px 14px;
+    border-radius:14px;background:#fff;color:#3C4354;
+    display:inline-flex;align-items:center;gap:7px;
+    box-shadow:0 1px 3px rgba(20,30,50,.07);
+    transition:transform .12s ease,box-shadow .12s ease,background .16s ease,color .16s ease;
+    max-width:100%;
+  }
+  .chip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9em}
+  .chip.active{font-weight:600;box-shadow:0 5px 14px rgba(20,30,50,.16)}
+  .chip:active{transform:scale(.96)}
+  .chip .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;display:block}
+  .chip.add{
+    background:transparent;border:1.5px dashed #C6CCD8;color:#8A93A6;
+    font-size:19px;padding:7px 14px 9px;box-shadow:none;
+  }
+  .taghint{margin:10px 2px 0;font-size:11.5px;color:#A3AAB8}
+
+  /* ===== 日历卡片 ===== */
+  .card{background:#fff;border-radius:22px;padding:15px 13px 14px;box-shadow:0 6px 26px rgba(20,30,50,.07)}
+  .monthbar{display:flex;align-items:center;gap:7px;padding:0 2px 11px}
+  .mtitle{flex:1;font-size:16.5px;font-weight:700;letter-spacing:.3px}
+  .navbtn{
+    width:34px;height:34px;border:0;border-radius:11px;background:#F2F4F7;color:#4A5060;
+    font-size:17px;line-height:1;font-family:inherit;display:flex;align-items:center;justify-content:center;
+    padding:0 0 2px;
+  }
+  .navbtn:active{background:#E5E8EF}
+  .todaybtn{
+    border:0;background:#F2F4F7;color:#4A5060;font-size:12.5px;padding:9px 12px;
+    border-radius:11px;font-family:inherit;
+  }
+  .todaybtn:active{background:#E5E8EF}
+
+  .weekhead{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:3px 0 7px}
+  .weekhead span{text-align:center;font-size:11.5px;color:#9AA2B1;font-weight:500}
+
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .cell{
+    position:relative;border:0;padding:0;margin:0;background:#F5F7FA;border-radius:12px;
+    aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;
+    font-family:inherit;font-size:14.5px;color:#3C4354;font-variant-numeric:tabular-nums;
+    transition:background .15s ease,color .15s ease,transform .1s ease;
+    cursor:pointer;overflow:hidden;
+  }
+  .cell .num{position:relative;z-index:2;line-height:1}
+  .cell.out{background:transparent;color:#CBD0D9;pointer-events:none}
+  .cell.marked{color:#fff;font-weight:600}
+  .cell.marked .num{text-shadow:0 1px 2px rgba(0,0,0,.14)}
+  .cell:active{transform:scale(.93)}
+  .cell.future{background:#FAFBFC;color:#C2C8D3}
+  .cell.future.marked{color:#fff}
+  .cell.today .num{font-weight:800}
+  .cell.today:not(.marked) .num{color:#1F2430}
+
+  /* ===== 统计 ===== */
+  .stats{display:flex;gap:10px;margin-top:12px}
+  .stat{flex:1;background:#fff;border-radius:16px;padding:11px 13px;box-shadow:0 2px 12px rgba(20,30,50,.06)}
+  .stat b{display:block;font-size:19px;line-height:1.25;font-variant-numeric:tabular-nums}
+  .stat span{font-size:11.5px;color:#98A0AF}
+
+  /* ===== 弹层 ===== */
+  .mask{position:fixed;inset:0;background:rgba(15,20,30,.38);opacity:0;pointer-events:none;transition:opacity .2s ease;z-index:40}
+  .mask.on{opacity:1;pointer-events:auto}
+  .sheet{
+    position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff;
+    border-radius:22px 22px 0 0;padding:18px 18px calc(20px + env(safe-area-inset-bottom));
+    transform:translateY(112%);transition:transform .26s cubic-bezier(.2,.8,.3,1);
+    max-width:480px;margin:0 auto;
+  }
+  .sheet.on{transform:translateY(0)}
+  .sheet h3{margin:0 0 14px;font-size:15px;font-weight:700}
+  .field{
+    width:100%;border:1.5px solid #E3E7EE;border-radius:12px;padding:12px 13px;
+    font-size:15px;font-family:inherit;outline:none;color:#1F2430;background:#fff;
+  }
+  .field:focus{border-color:#5C7CFA}
+  .colors{display:flex;flex-wrap:wrap;gap:11px;margin:15px 1px 4px}
+  .sw{width:29px;height:29px;border-radius:50%;border:0;padding:0;position:relative;cursor:pointer}
+  .sw.sel::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2.2px solid #1F2430}
+  .sheetbtns{display:flex;gap:10px;margin-top:17px}
+  .btn{
+    flex:1;border:0;border-radius:13px;padding:13px;font-size:15px;font-family:inherit;
+    font-weight:600;cursor:pointer;
+  }
+  .btn.primary{background:#1F2430;color:#fff}
+  .btn.danger{background:#FFF0F0;color:#E03B3B;flex:0 0 88px}
+  .btn.plain{background:#F2F4F7;color:#4A5060}
+  .btn:active{opacity:.82}
+  .ta{
+    width:100%;height:104px;border:1.5px solid #E3E7EE;border-radius:12px;padding:11px;
+    font-size:11.5px;line-height:1.5;font-family:ui-monospace,Menlo,Consolas,monospace;
+    resize:none;outline:none;color:#4A5060;background:#FAFBFC;
+  }
+  .tip{font-size:11.5px;color:#A3AAB8;margin:9px 2px 0;line-height:1.6}
+
+  .toast{
+    position:fixed;left:50%;bottom:78px;transform:translate(-50%,12px);
+    background:rgba(25,30,42,.9);color:#fff;font-size:13px;padding:10px 16px;border-radius:12px;
+    opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;z-index:80;white-space:nowrap;
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><i></i><span>打卡日历</span></div>
+    <button class="ghostbtn" id="backupBtn" type="button">备份</button>
+  </div>
+
+  <!-- ===== 视图：标签区 ===== -->
+  <section class="tagzone">
+    <div class="taglist" id="taglist"></div>
+    <p class="taghint">点标签切换 · 长按标签可改名 / 换色 / 删除</p>
+  </section>
+
+  <!-- ===== 视图：日历区 ===== -->
+  <section class="card" id="calCard">
+    <div class="monthbar">
+      <button class="navbtn" id="prevBtn" type="button" aria-label="上个月">‹</button>
+      <div class="mtitle" id="mtitle">—</div>
+      <button class="navbtn" id="nextBtn" type="button" aria-label="下个月">›</button>
+      <button class="todaybtn" id="todayBtn" type="button">今天</button>
+    </div>
+    <div class="weekhead" id="weekhead"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <div class="stats">
+    <div class="stat"><b id="stMonth">0</b><span id="stMonthLabel">本月打卡天数</span></div>
+  </div>
+</div>
+
+<div class="mask" id="mask"></div>
+
+<!-- ===== 弹层：标签编辑 ===== -->
+<div class="sheet" id="tagSheet">
+  <h3 id="sheetTitle">新增标签</h3>
+  <input class="field" id="nameInput" type="text" maxlength="8" placeholder="标签名称，如 锻炼" autocomplete="off">
+  <div class="colors" id="colorBox"></div>
+  <div class="sheetbtns">
+    <button class="btn danger" id="delBtn" type="button" style="display:none">删除</button>
+    <button class="btn plain" id="cancelBtn" type="button">取消</button>
+    <button class="btn primary" id="saveBtn" type="button">保存</button>
+  </div>
+</div>
+
+<!-- ===== 弹层：备份 ===== -->
+<div class="sheet" id="backupSheet">
+  <h3>数据备份</h3>
+  <textarea class="ta" id="backupText" spellcheck="false" placeholder="点「导出」生成备份文本，复制保存到备忘录；换手机时粘贴回来点「恢复」"></textarea>
+  <p class="tip">数据只存在本机浏览器里，清理浏览器数据会丢失，建议偶尔导出一次。</p>
+  <div class="sheetbtns">
+    <button class="btn plain" id="exportBtn" type="button">导出</button>
+    <button class="btn primary" id="restoreBtn" type="button">恢复</button>
+  </div>
+  <div class="sheetbtns">
+    <button class="btn plain" id="backupCloseBtn" type="button">关闭</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'daka_v1';
+  var PALETTE = ['#FF6B6B','#FF922B','#FCC419','#51CF66','#20C997','#22B8CF','#4DABF7','#5C7CFA','#9775FA','#E64980','#F06595','#868E96'];
+  var WEEK = ['日','一','二','三','四','五','六'];
+
+  var state = null;
+  var now = new Date();
+  var view = { y: now.getFullYear(), m: now.getMonth() };
+  var editing = { id: null, color: PALETTE[3] };
+
+  /* ---------- 存储：localStorage + IndexedDB 双写，任一份可恢复 ---------- */
+  function parseJson(t) { try { return JSON.parse(t); } catch (e) { return null; } }
+
+  function normalize(s) {
+    if (!s || !Array.isArray(s.tags)) return null;
+    s.marks = s.marks || {};
+    s.tags.forEach(function (t) { if (!s.marks[t.id]) s.marks[t.id] = {}; });
+    return s;
+  }
+
+  function makeDefaults() {
+    var d = new Date().getTime();
+    var t1 = 'h' + d + 'a', t2 = 'h' + d + 'b', t3 = 'h' + d + 'c';
+    var m = {}; m[t1] = {}; m[t2] = {}; m[t3] = {};
+    return {
+      tags: [
+        { id: t1, name: '锻炼', color: '#51CF66' },
+        { id: t2, name: '阅读', color: '#4DABF7' },
+        { id: t3, name: '早睡', color: '#9775FA' }
+      ],
+      marks: m,
+      active: t1
+    };
+  }
+
+  function lsGet() {
+    try { return localStorage.getItem(KEY); } catch (e) { return null; }
+  }
+  function lsSet(txt) {
+    try {
+      localStorage.setItem(KEY, txt);
+      return localStorage.getItem(KEY) === txt;
+    } catch (e) { return false; }
+  }
+
+  var dbPromise = null;
+  function db() {
+    if (!dbPromise) {
+      dbPromise = new Promise(function (res, rej) {
+        if (!window.indexedDB) { rej(new Error('no-idb')); return; }
+        var req;
+        try { req = indexedDB.open('daka_db', 1); } catch (e) { rej(e); return; }
+        req.onupgradeneeded = function () {
+          try { req.result.createObjectStore('kv'); } catch (e) {}
+        };
+        req.onsuccess = function () { res(req.result); };
+        req.onerror = function () { rej(req.error || new Error('idb-fail')); };
+        req.onblocked = function () { rej(new Error('idb-blocked')); };
+      });
+    }
+    return dbPromise;
+  }
+
+  function idbSet(txt) {
+    db().then(function (d) {
+      try {
+        d.transaction('kv', 'readwrite').objectStore('kv').put(txt, KEY);
+      } catch (e) {}
+    }, function () {});
+  }
+
+  function idbGet() {
+    return new Promise(function (res) {
+      db().then(function (d) {
+        try {
+          var rq = d.transaction('kv', 'readonly').objectStore('kv').get(KEY);
+          rq.onsuccess = function () { res(rq.result || null); };
+          rq.onerror = function () { res(null); };
+        } catch (e) { res(null); }
+      }, function () { res(null); });
+    });
+  }
+
+  var storeWarned = false;
+
+  function warnNoStorage() {
+    if (storeWarned) return;
+    storeWarned = true;
+    var bar = document.createElement('div');
+    bar.style.cssText = 'margin:0 0 12px;padding:11px 13px;border-radius:12px;background:#FFF6E5;color:#8A5A00;font-size:12.5px;line-height:1.6';
+    bar.textContent = '当前浏览器不允许保存数据，打卡记录可能丢失。请把网址复制到系统浏览器（小米浏览器 / Chrome）里打开。';
+    var wrap = document.querySelector('.wrap');
+    wrap.insertBefore(bar, wrap.firstChild);
+  }
+
+  function save() {
+    var txt;
+    try { txt = JSON.stringify(state); } catch (e) { return; }
+    var ok = lsSet(txt);
+    idbSet(txt);
+    if (!ok) warnNoStorage();
+  }
+
+  /* ---------- 工具 ---------- */
+  function p2(n) { return n < 10 ? '0' + n : '' + n; }
+  function iso(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  function todayISO() { return iso(new Date()); }
+
+  function textOn(hex) {
+    var c = hex.replace('#', '');
+    var r = parseInt(c.substr(0, 2), 16), g = parseInt(c.substr(2, 2), 16), b = parseInt(c.substr(4, 2), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 168 ? '#1F2430' : '#FFFFFF';
+  }
+
+  function findTag(id) {
+    for (var i = 0; i < state.tags.length; i++) if (state.tags[i].id === id) return state.tags[i];
+    return null;
+  }
+
+  function activeTag() {
+    var t = findTag(state.active);
+    if (!t && state.tags.length) { t = state.tags[0]; state.active = t.id; }
+    return t;
+  }
+
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.remove('on'); }, 1500);
+  }
+
+  /* ---------- 标签区 ---------- */
+  function renderTags() {
+    var box = document.getElementById('taglist');
+    box.innerHTML = '';
+    var act = activeTag();
+
+    state.tags.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (act && t.id === act.id ? ' active' : '');
+
+      var dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.style.background = t.color;
+      b.appendChild(dot);
+
+      var nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = t.name;
+      b.appendChild(nm);
+
+      if (act && t.id === act.id) {
+        b.style.background = t.color;
+        b.style.color = textOn(t.color);
+        dot.style.background = 'rgba(255,255,255,.9)';
+      }
+
+      bindChip(b, t);
+      box.appendChild(b);
+    });
+
+    var add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'chip add';
+    add.textContent = '＋';
+    add.setAttribute('aria-label', '新增标签');
+    add.addEventListener('click', function () { openTagSheet(null); });
+    box.appendChild(add);
+  }
+
+  function bindChip(el, tag) {
+    var timer = null, longPressed = false;
+
+    el.addEventListener('pointerdown', function () {
+      longPressed = false;
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        longPressed = true;
+        openTagSheet(tag);
+      }, 520);
+    });
+
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+      el.addEventListener(ev, function () { clearTimeout(timer); });
+    });
+
+    el.addEventListener('click', function () {
+      if (longPressed) { longPressed = false; return; }
+      state.active = tag.id;
+      save();
+      renderTags();
+      renderCalendar();
+      renderStats();
+    });
+  }
+
+  /* ---------- 日历区 ---------- */
+  function renderWeekHead() {
+    var h = document.getElementById('weekhead');
+    h.innerHTML = '';
+    WEEK.forEach(function (w) {
+      var s = document.createElement('span');
+      s.textContent = w;
+      h.appendChild(s);
+    });
+  }
+
+  var swiped = false;
+
+  function renderCalendar() {
+    document.getElementById('mtitle').textContent = view.y + '年' + (view.m + 1) + '月';
+
+    var tag = activeTag();
+    var marks = tag ? (state.marks[tag.id] || {}) : {};
+    var tISO = todayISO();
+
+    var first = new Date(view.y, view.m, 1);
+    var startDow = first.getDay();
+    var daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
+    var prevMonthDays = new Date(view.y, view.m, 0).getDate();
+
+    var cells = [];
+    var i;
+    for (i = startDow - 1; i >= 0; i--) {
+      cells.push({ y: view.y, m: view.m - 1, d: prevMonthDays - i, out: true });
+    }
+    for (i = 1; i <= daysInMonth; i++) {
+      cells.push({ y: view.y, m: view.m, d: i, out: false });
+    }
+    while (cells.length % 7 !== 0) {
+      var last = cells[cells.length - 1];
+      var nd = new Date(last.y, last.m, last.d + 1);
+      cells.push({ y: nd.getFullYear(), m: nd.getMonth(), d: nd.getDate(), out: true });
+    }
+
+    var grid = document.getElementById('grid');
+    grid.innerHTML = '';
+
+    cells.forEach(function (c) {
+      var dObj = new Date(c.y, c.m, c.d);
+      var key = iso(dObj);
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cell' + (c.out ? ' out' : '') + (key === tISO ? ' today' : '') + (key > tISO ? ' future' : '');
+
+      var marked = !!marks[key];
+      if (marked) {
+        btn.classList.add('marked');
+        btn.style.background = tag.color;
+      }
+
+      var num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = c.d;
+      btn.appendChild(num);
+
+      if (!c.out) {
+        btn.addEventListener('click', function () {
+          if (swiped) return;
+          toggleDay(key);
+        });
+      }
+      grid.appendChild(btn);
+    });
+  }
+
+  function toggleDay(key) {
+    var tag = activeTag();
+    if (!tag) { toast('先添加一个标签'); return; }
+    var m = state.marks[tag.id] || (state.marks[tag.id] = {});
+    if (!m[key] && key > todayISO()) {
+      toast('还没到这天，不能提前打卡');
+      return;
+    }
+    if (m[key]) delete m[key]; else m[key] = 1;
+    save();
+    renderCalendar();
+    renderStats();
+  }
+
+  /* ---------- 统计 ---------- */
+  function renderStats() {
+    var tag = activeTag();
+    var m = tag ? (state.marks[tag.id] || {}) : {};
+
+    var count = 0;
+    var daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
+    for (var d = 1; d <= daysInMonth; d++) {
+      if (m[iso(new Date(view.y, view.m, d))]) count++;
+    }
+    document.getElementById('stMonth').textContent = count;
+    document.getElementById('stMonthLabel').textContent = (tag ? tag.name : '当前标签') + ' · 本月打卡';
+  }
+
+  /* ---------- 标签弹层 ---------- */
+  function openTagSheet(tag) {
+    editing = tag
+      ? { id: tag.id, color: tag.color }
+      : { id: null, color: PALETTE[state.tags.length % PALETTE.length] };
+
+    document.getElementById('sheetTitle').textContent = tag ? '编辑标签' : '新增标签';
+    document.getElementById('nameInput').value = tag ? tag.name : '';
+    document.getElementById('delBtn').style.display = tag ? '' : 'none';
+    renderColors();
+    showSheet('tagSheet');
+    if (!tag) setTimeout(function () { document.getElementById('nameInput').focus(); }, 320);
+  }
+
+  function renderColors() {
+    var box = document.getElementById('colorBox');
+    box.innerHTML = '';
+    PALETTE.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sw' + (c.toLowerCase() === editing.color.toLowerCase() ? ' sel' : '');
+      b.style.background = c;
+      b.addEventListener('click', function () {
+        editing.color = c;
+        renderColors();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function saveTag() {
+    var name = document.getElementById('nameInput').value.trim();
+    if (!name) { toast('给标签起个名字'); return; }
+
+    if (editing.id) {
+      var t = findTag(editing.id);
+      if (t) { t.name = name; t.color = editing.color; }
+    } else {
+      var id = 'h' + new Date().getTime() + Math.floor(Math.random() * 1000);
+      state.tags.push({ id: id, name: name, color: editing.color });
+      state.marks[id] = {};
+      state.active = id;
+    }
+    save();
+    hideSheets();
+    renderTags();
+    renderCalendar();
+    renderStats();
+  }
+
+  function deleteTag() {
+    if (!editing.id) return;
+    if (!confirm('删除这个标签？它的打卡记录也会一起删掉。')) return;
+    state.tags = state.tags.filter(function (t) { return t.id !== editing.id; });
+    delete state.marks[editing.id];
+    if (state.active === editing.id) state.active = state.tags[0] ? state.tags[0].id : null;
+    save();
+    hideSheets();
+    renderTags();
+    renderCalendar();
+    renderStats();
+  }
+
+  /* ---------- 弹层控制 ---------- */
+  function showSheet(id) {
+    document.getElementById('mask').classList.add('on');
+    document.getElementById(id).classList.add('on');
+  }
+
+  function hideSheets() {
+    document.getElementById('mask').classList.remove('on');
+    document.getElementById('tagSheet').classList.remove('on');
+    document.getElementById('backupSheet').classList.remove('on');
+  }
+
+  /* ---------- 备份 ---------- */
+  function exportData() {
+    var txt = JSON.stringify(state);
+    document.getElementById('backupText').value = txt;
+    var ta = document.getElementById('backupText');
+    ta.select();
+    ta.setSelectionRange(0, 999999);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    if (ok) { toast('已复制，粘贴到备忘录保存'); return; }
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(txt).then(function () {
+        toast('已复制，粘贴到备忘录保存');
+      }, function () {
+        toast('已生成，长按文本框复制');
+      });
+    } else {
+      toast('已生成，长按文本框复制');
+    }
+  }
+
+  function restoreData() {
+    var txt = document.getElementById('backupText').value.trim();
+    if (!txt) { toast('先粘贴备份内容'); return; }
+    try {
+      var s = JSON.parse(txt);
+      if (!s || !Array.isArray(s.tags)) throw new Error('bad');
+      s.marks = s.marks || {};
+      s.tags.forEach(function (t) { if (!s.marks[t.id]) s.marks[t.id] = {}; });
+      state = s;
+      if (!findTag(state.active) && state.tags.length) state.active = state.tags[0].id;
+      save();
+      hideSheets();
+      renderTags();
+      renderCalendar();
+      renderStats();
+      toast('已恢复');
+    } catch (e) {
+      toast('备份内容格式不对');
+    }
+  }
+
+  /* ---------- 月份切换 ---------- */
+  function stepMonth(n) {
+    var d = new Date(view.y, view.m + n, 1);
+    view.y = d.getFullYear();
+    view.m = d.getMonth();
+    renderCalendar();
+    renderStats();
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  function bindEvents() {
+    document.getElementById('prevBtn').addEventListener('click', function () { stepMonth(-1); });
+    document.getElementById('nextBtn').addEventListener('click', function () { stepMonth(1); });
+    document.getElementById('todayBtn').addEventListener('click', function () {
+      var t = new Date();
+      view.y = t.getFullYear();
+      view.m = t.getMonth();
+      renderCalendar();
+      renderStats();
+    });
+
+    document.getElementById('saveBtn').addEventListener('click', saveTag);
+    document.getElementById('delBtn').addEventListener('click', deleteTag);
+    document.getElementById('cancelBtn').addEventListener('click', hideSheets);
+    document.getElementById('mask').addEventListener('click', hideSheets);
+
+    document.getElementById('nameInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); saveTag(); }
+    });
+
+    document.getElementById('backupBtn').addEventListener('click', function () {
+      document.getElementById('backupText').value = '';
+      showSheet('backupSheet');
+    });
+    document.getElementById('exportBtn').addEventListener('click', exportData);
+    document.getElementById('restoreBtn').addEventListener('click', restoreData);
+    document.getElementById('backupCloseBtn').addEventListener('click', hideSheets);
+
+    // 左右滑动切换月份
+    var card = document.getElementById('calCard');
+    var sx = 0, sy = 0, tracking = false;
+
+    card.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      tracking = true;
+      swiped = false;
+    }, { passive: true });
+
+    card.addEventListener('touchend', function (e) {
+      if (!tracking) return;
+      tracking = false;
+      var dx = e.changedTouches[0].clientX - sx;
+      var dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) {
+        swiped = true;
+        stepMonth(dx > 0 ? -1 : 1);
+        setTimeout(function () { swiped = false; }, 60);
+      }
+    }, { passive: true });
+  }
+
+  /* ---------- 启动 ---------- */
+  function start() {
+    if (!findTag(state.active) && state.tags.length) state.active = state.tags[0].id;
+    renderWeekHead();
+    renderTags();
+    renderCalendar();
+    renderStats();
+    bindEvents();
+  }
+
+  function boot() {
+    // 1. 先读 localStorage；有数据就原样使用，绝不用默认数据覆盖
+    var raw = lsGet();
+    var saved = raw ? normalize(parseJson(raw)) : null;
+    if (saved) {
+      state = saved;
+      idbSet(raw);
+      start();
+      return;
+    }
+    // 2. localStorage 空了就尝试 IndexedDB 里的副本
+    idbGet().then(function (txt) {
+      var backup = txt ? normalize(parseJson(txt)) : null;
+      if (backup) {
+        state = backup;
+        lsSet(txt);
+        toast('已从本地备份恢复记录');
+      } else {
+        state = makeDefaults();
+      }
+      start();
+    });
+  }
+
+  // 兜底：屏蔽长按选中、长按菜单
+  document.addEventListener('contextmenu', function (e) {
+    var n = e.target;
+    if (n && n.closest && n.closest('.chip,.cell,.cell .num')) e.preventDefault();
+  });
+  document.addEventListener('selectstart', function (e) {
+    var n = e.target;
+    if (n && n.closest && n.closest('.chip,.cell') && !(n.tagName === 'INPUT' || n.tagName === 'TEXTAREA')) {
+      e.preventDefault();
+    }
+  });
+
+  boot();
+  // 注册离线缓存（PWA 安装与断网可用）
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+    });
+  }
+})();</script>
+</body>
+</html>

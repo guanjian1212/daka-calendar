@@ -1,5 +1,5 @@
 /* 打卡日历 · 离线缓存（stale-while-revalidate：先给本地副本，后台静默更新） */
-var CACHE = 'daka-shell-v2';
+var CACHE = 'daka-shell-v3';
 var SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', function (e) {
